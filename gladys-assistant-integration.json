@@ -1,177 +1,510 @@
 {
   "manifest_version": 1,
-  "type": "device",
-  "name": "Demo Devices Template",
+  "type": "tts",
+  "name": "MaryTTS",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "A free voice for Gladys announcements: MaryTTS speaks on your network, without Internet.",
+    "fr": "Une voix libre pour les annonces de Gladys : MaryTTS parle sur votre réseau, sans Internet.",
+    "de": "Eine freie Stimme für Ansagen von Gladys: MaryTTS spricht in deinem Netzwerk, ohne Internet.",
+    "es": "Una voz libre para los anuncios de Gladys: MaryTTS habla en su red, sin Internet."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-marytts:1.0.0",
+  "gladys_version": ">=5.3.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-marytts/main/cover.png",
+  "categories": ["assistants"],
+  "keywords": [
+    "marytts",
+    "mary tts",
+    "tts",
+    "text-to-speech",
+    "synthèse vocale",
+    "voix",
+    "voice",
+    "offline",
+    "hors ligne",
+    "local"
+  ],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your MaryTTS server",
+        "fr": "Votre serveur MaryTTS",
+        "de": "Dein MaryTTS-Server",
+        "es": "Su servidor MaryTTS"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "MaryTTS is a free text-to-speech server that runs on your network, without Internet. Start it with Docker, for example `docker run -p 59125:59125 synesthesiam/marytts:5.2`. Once saved, choose this voice in Integrations → Artificial Intelligence → Voice.",
+        "fr": "MaryTTS est un serveur de synthèse vocale libre qui tourne sur votre réseau, sans Internet. Lancez-le avec Docker, par exemple `docker run -p 59125:59125 synesthesiam/marytts:5.2`. Une fois enregistré, choisissez cette voix dans Intégrations → Intelligence artificielle → Voix.",
+        "de": "MaryTTS ist ein freier Sprachsynthese-Server, der in deinem Netzwerk läuft, ohne Internet. Starte ihn mit Docker, zum Beispiel `docker run -p 59125:59125 synesthesiam/marytts:5.2`. Wähle danach diese Stimme unter Integrationen → Künstliche Intelligenz → Stimme.",
+        "es": "MaryTTS es un servidor de síntesis de voz libre que funciona en su red, sin Internet. Inícielo con Docker, por ejemplo `docker run -p 59125:59125 synesthesiam/marytts:5.2`. Una vez guardado, elija esta voz en Integraciones → Inteligencia artificial → Voz."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/marytts/marytts",
+          "label": {
+            "en": "MaryTTS (installation)",
+            "fr": "MaryTTS (installation)",
+            "de": "MaryTTS (Installation)",
+            "es": "MaryTTS (instalación)"
+          }
+        },
+        {
+          "url": "https://github.com/synesthesiam/docker-marytts",
+          "label": {
+            "en": "Docker image with French, English and German voices",
+            "fr": "Image Docker avec voix française, anglaise et allemande",
+            "de": "Docker-Image (französische, englische, deutsche Stimmen)",
+            "es": "Imagen Docker con voces francesas, inglesas y alemanas"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "base_url",
+      "type": "string",
+      "label": {
+        "en": "Server address",
+        "fr": "Adresse du serveur",
+        "de": "Serveradresse",
+        "es": "Dirección del servidor"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "Address of the MaryTTS server, port 59125 by default.",
+        "fr": "Adresse du serveur MaryTTS, port 59125 par défaut.",
+        "de": "Adresse des MaryTTS-Servers, standardmäßig Port 59125.",
+        "es": "Dirección del servidor MaryTTS, puerto 59125 por defecto."
+      },
+      "placeholder": {
+        "en": "http://192.0.2.10:59125",
+        "fr": "http://192.0.2.10:59125",
+        "de": "http://192.0.2.10:59125",
+        "es": "http://192.0.2.10:59125"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "voice_fr",
+      "type": "string",
+      "label": {
+        "en": "Voice for French",
+        "fr": "Voix pour le français",
+        "de": "Stimme für Französisch",
+        "es": "Voz para el francés"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "description": {
+        "en": "A voice name, as listed by “Show the voices”. Empty: the first voice of the server in this language.",
+        "fr": "Un nom de voix, tel que l'affiche « Afficher les voix ». Vide : la première voix du serveur dans cette langue.",
+        "de": "Ein Stimmenname, wie ihn „Stimmen anzeigen“ zeigt. Leer: die erste Stimme des Servers in dieser Sprache.",
+        "es": "Un nombre de voz, tal como lo muestra «Mostrar las voces». Vacío: la primera voz del servidor en este idioma."
+      },
+      "placeholder": {
+        "en": "upmc-pierre-hsmm",
+        "fr": "upmc-pierre-hsmm",
+        "de": "upmc-pierre-hsmm",
+        "es": "upmc-pierre-hsmm"
+      },
       "required": false,
-      "default": "celsius",
+      "default": ""
+    },
+    {
+      "key": "voice_en",
+      "type": "string",
+      "label": {
+        "en": "Voice for English",
+        "fr": "Voix pour l'anglais",
+        "de": "Stimme für Englisch",
+        "es": "Voz para el inglés"
+      },
+      "description": {
+        "en": "A voice name, as listed by “Show the voices”. Empty: the first voice of the server in this language.",
+        "fr": "Un nom de voix, tel que l'affiche « Afficher les voix ». Vide : la première voix du serveur dans cette langue.",
+        "de": "Ein Stimmenname, wie ihn „Stimmen anzeigen“ zeigt. Leer: die erste Stimme des Servers in dieser Sprache.",
+        "es": "Un nombre de voz, tal como lo muestra «Mostrar las voces». Vacío: la primera voz del servidor en este idioma."
+      },
+      "placeholder": {
+        "en": "cmu-slt-hsmm",
+        "fr": "cmu-slt-hsmm",
+        "de": "cmu-slt-hsmm",
+        "es": "cmu-slt-hsmm"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "voice_de",
+      "type": "string",
+      "label": {
+        "en": "Voice for German",
+        "fr": "Voix pour l'allemand",
+        "de": "Stimme für Deutsch",
+        "es": "Voz para el alemán"
+      },
+      "description": {
+        "en": "A voice name, as listed by “Show the voices”. Empty: the first voice of the server in this language.",
+        "fr": "Un nom de voix, tel que l'affiche « Afficher les voix ». Vide : la première voix du serveur dans cette langue.",
+        "de": "Ein Stimmenname, wie ihn „Stimmen anzeigen“ zeigt. Leer: die erste Stimme des Servers in dieser Sprache.",
+        "es": "Un nombre de voz, tal como lo muestra «Mostrar las voces». Vacío: la primera voz del servidor en este idioma."
+      },
+      "placeholder": {
+        "en": "dfki-pavoque-neutral-hsmm",
+        "fr": "dfki-pavoque-neutral-hsmm",
+        "de": "dfki-pavoque-neutral-hsmm",
+        "es": "dfki-pavoque-neutral-hsmm"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "voice_es",
+      "type": "string",
+      "label": {
+        "en": "Voice for Spanish",
+        "fr": "Voix pour l'espagnol",
+        "de": "Stimme für Spanisch",
+        "es": "Voz para el español"
+      },
+      "description": {
+        "en": "MaryTTS has no Spanish voice: name another one here to read Spanish with its accent. Empty: announcements in Spanish fail.",
+        "fr": "MaryTTS n'a pas de voix espagnole : nommez-en une autre ici pour lire l'espagnol avec son accent. Vide : les annonces en espagnol échouent.",
+        "de": "MaryTTS hat keine spanische Stimme: Nenne hier eine andere, um Spanisch mit ihrem Akzent zu lesen. Leer: Durchsagen auf Spanisch schlagen fehl.",
+        "es": "MaryTTS no tiene voz española: indique aquí otra para leer el español con su acento. Vacío: los anuncios en español fallan."
+      },
+      "placeholder": {
+        "en": "upmc-jessica-hsmm",
+        "fr": "upmc-jessica-hsmm",
+        "de": "upmc-jessica-hsmm",
+        "es": "upmc-jessica-hsmm"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "speed",
+      "type": "select",
+      "label": {
+        "en": "Speed",
+        "fr": "Vitesse",
+        "de": "Geschwindigkeit",
+        "es": "Velocidad"
+      },
+      "description": {
+        "en": "Pace of speech, compared with the voice's own.",
+        "fr": "Rythme de la parole, par rapport à celui de la voix.",
+        "de": "Sprechtempo, verglichen mit dem der Stimme.",
+        "es": "Ritmo del habla, en comparación con el de la voz."
+      },
+      "required": false,
+      "default": "normal",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "slower",
+          "label": {
+            "en": "Much slower",
+            "fr": "Beaucoup plus lente",
+            "de": "Viel langsamer",
+            "es": "Mucho más lenta"
+          }
+        },
+        {
+          "value": "slow",
+          "label": {
+            "en": "Slower",
+            "fr": "Plus lente",
+            "de": "Langsamer",
+            "es": "Más lenta"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "en": "Normal",
+            "fr": "Normale",
+            "de": "Normal",
+            "es": "Normal"
+          }
+        },
+        {
+          "value": "fast",
+          "label": {
+            "en": "Faster",
+            "fr": "Plus rapide",
+            "de": "Schneller",
+            "es": "Más rápida"
+          }
+        },
+        {
+          "value": "faster",
+          "label": {
+            "en": "Much faster",
+            "fr": "Beaucoup plus rapide",
+            "de": "Viel schneller",
+            "es": "Mucho más rápida"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "effect",
+      "type": "select",
+      "label": {
+        "en": "Audio effect",
+        "fr": "Effet audio",
+        "de": "Audioeffekt",
+        "es": "Efecto de audio"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "An effect of MaryTTS applied to every announcement.",
+        "fr": "Un effet de MaryTTS appliqué à chaque annonce.",
+        "de": "Ein Effekt von MaryTTS, angewendet auf jede Durchsage.",
+        "es": "Un efecto de MaryTTS aplicado a cada anuncio."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "none",
+      "options": [
+        {
+          "value": "none",
+          "label": {
+            "en": "None",
+            "fr": "Aucun",
+            "de": "Keiner",
+            "es": "Ninguno"
+          }
+        },
+        {
+          "value": "robot",
+          "label": {
+            "en": "Robot",
+            "fr": "Robot",
+            "de": "Roboter",
+            "es": "Robot"
+          }
+        },
+        {
+          "value": "whisper",
+          "label": {
+            "en": "Whisper",
+            "fr": "Chuchotement",
+            "de": "Flüstern",
+            "es": "Susurro"
+          }
+        },
+        {
+          "value": "stadium",
+          "label": {
+            "en": "Stadium",
+            "fr": "Stade",
+            "de": "Stadion",
+            "es": "Estadio"
+          }
+        },
+        {
+          "value": "chorus",
+          "label": {
+            "en": "Chorus",
+            "fr": "Chœur",
+            "de": "Chor",
+            "es": "Coro"
+          }
+        },
+        {
+          "value": "jetpilot",
+          "label": {
+            "en": "Jet pilot (radio)",
+            "fr": "Pilote de chasse (radio)",
+            "de": "Kampfpilot (Funk)",
+            "es": "Piloto de caza (radio)"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
-    }
-  ],
-  "scene_triggers": [
-    {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
-      "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+      "key": "test_voice",
+      "label": {
+        "en": "Test the voice",
+        "fr": "Tester la voix",
+        "de": "Stimme testen",
+        "es": "Probar la voz"
       },
+      "description": {
+        "en": "Speaks a test sentence with the saved settings and shows the result (save first).",
+        "fr": "Fait dire une phrase de test avec les réglages enregistrés et affiche le résultat (enregistrez d'abord).",
+        "de": "Lässt einen Testsatz mit den gespeicherten Einstellungen sprechen und zeigt das Ergebnis (zuerst speichern).",
+        "es": "Hace decir una frase de prueba con los ajustes guardados y muestra el resultado (guarde primero)."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
+          "key": "language",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Language",
+            "fr": "Langue",
+            "de": "Sprache",
+            "es": "Idioma"
+          },
+          "required": false,
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "fr",
+              "label": {
+                "en": "French",
+                "fr": "Français",
+                "de": "Französisch",
+                "es": "Francés"
+              }
+            },
+            {
+              "value": "en",
+              "label": {
+                "en": "English",
+                "fr": "Anglais",
+                "de": "Englisch",
+                "es": "Inglés"
+              }
+            },
+            {
+              "value": "de",
+              "label": {
+                "en": "German",
+                "fr": "Allemand",
+                "de": "Deutsch",
+                "es": "Alemán"
+              }
+            },
+            {
+              "value": "es",
+              "label": {
+                "en": "Spanish",
+                "fr": "Espagnol",
+                "de": "Spanisch",
+                "es": "Español"
+              }
+            }
           ]
         }
-      ],
-      "variables": [
-        {
-          "key": "target",
-          "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
-        }
       ]
-    }
-  ],
-  "scene_actions": [
+    },
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
+      "key": "list_voices",
+      "label": {
+        "en": "Show the voices",
+        "fr": "Afficher les voix",
+        "de": "Stimmen anzeigen",
+        "es": "Mostrar las voces"
+      },
       "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+        "en": "Lists the voices installed on the MaryTTS server; with a language, those of this language.",
+        "fr": "Liste les voix installées sur le serveur MaryTTS ; avec une langue, celles de cette langue.",
+        "de": "Listet die auf dem MaryTTS-Server installierten Stimmen auf; mit einer Sprache die dieser Sprache.",
+        "es": "Enumera las voces instaladas en el servidor MaryTTS; con un idioma, las de ese idioma."
       },
       "timeout_seconds": 15,
       "fields": [
         {
-          "key": "device",
+          "key": "language",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
-      "outputs": [
-        {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Language",
+            "fr": "Langue",
+            "de": "Sprache",
+            "es": "Idioma"
+          },
+          "required": false,
+          "options": [
+            {
+              "value": "fr",
+              "label": {
+                "en": "French",
+                "fr": "Français",
+                "de": "Französisch",
+                "es": "Francés"
+              }
+            },
+            {
+              "value": "en",
+              "label": {
+                "en": "English",
+                "fr": "Anglais",
+                "de": "Englisch",
+                "es": "Inglés"
+              }
+            },
+            {
+              "value": "de",
+              "label": {
+                "en": "German",
+                "fr": "Allemand",
+                "de": "Deutsch",
+                "es": "Alemán"
+              }
+            },
+            {
+              "value": "es",
+              "label": {
+                "en": "Spanish",
+                "fr": "Espagnol",
+                "de": "Spanisch",
+                "es": "Español"
+              }
+            }
+          ]
         }
       ]
+    },
+    {
+      "key": "check_server",
+      "label": {
+        "en": "Check the server",
+        "fr": "Vérifier le serveur",
+        "de": "Server prüfen",
+        "es": "Comprobar el servidor"
+      },
+      "description": {
+        "en": "Asks the MaryTTS server for its version and its voices, and updates the status.",
+        "fr": "Demande au serveur MaryTTS sa version et ses voix, et met à jour le statut.",
+        "de": "Fragt den MaryTTS-Server nach seiner Version und seinen Stimmen und aktualisiert den Status.",
+        "es": "Pide al servidor MaryTTS su versión y sus voces, y actualiza el estado."
+      },
+      "timeout_seconds": 25,
+      "fields": []
     }
   ],
-  "widgets": [
+  "scene_triggers": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "server_offline",
+      "label": {
+        "en": "MaryTTS server unavailable",
+        "fr": "Serveur MaryTTS indisponible",
+        "de": "MaryTTS-Server nicht verfügbar",
+        "es": "Servidor MaryTTS no disponible"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "The MaryTTS server stopped answering: announcements fail until it is back.",
+        "fr": "Le serveur MaryTTS ne répond plus : les annonces échouent jusqu'à son retour.",
+        "de": "Der MaryTTS-Server antwortet nicht mehr: Durchsagen schlagen fehl, bis er zurück ist.",
+        "es": "El servidor MaryTTS ya no responde: los anuncios fallan hasta que vuelva."
+      }
+    },
+    {
+      "key": "server_online",
+      "label": {
+        "en": "MaryTTS server back",
+        "fr": "Serveur MaryTTS revenu",
+        "de": "MaryTTS-Server wieder da",
+        "es": "Servidor MaryTTS de vuelta"
+      },
+      "description": {
+        "en": "The MaryTTS server answers again after an outage.",
+        "fr": "Le serveur MaryTTS répond de nouveau après une panne.",
+        "de": "Der MaryTTS-Server antwortet nach einem Ausfall wieder.",
+        "es": "El servidor MaryTTS vuelve a responder tras una avería."
+      }
     }
   ]
 }

@@ -1,8 +1,8 @@
 {
-  "name": "gladys-integration-template-js",
+  "name": "gladys-marytts",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Gladys Assistant text-to-speech provider for MaryTTS, the open-source speech server, run on your network.",
   "type": "module",
   "main": "index.js",
   "scripts": {

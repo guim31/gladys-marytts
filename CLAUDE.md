@@ -16,8 +16,8 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test test/integration.test.js      # one file
+node --test --test-name-pattern "voice"   # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
@@ -31,16 +31,17 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+index.js                          SDK wiring only (registerHandlers + connect)
+src/app.js                        handlers: onTtsSynthesize, actions, config, lifecycle
+src/integration.js                MaryTts: synthesis, voice choice, memory, status, scene triggers, buttons
+src/client.js                     HTTP client of MaryTTS 5.x: POST /process, GET /voices, GET /version
+src/wav.js                        WAV parsing, resampling over 5 MB
+src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults), voices, speeds, effects
+src/lifecycle.js                  exit on an unhandled rejection
+gladys-assistant-integration.json manifest: type tts, config_schema, actions, scene_triggers
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+test/fixtures/marytts/            real answers of MaryTTS 5.2 (voices, version, WAV, errors)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +260,24 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## MaryTTS (cette intégration)
+
+- API du serveur MaryTTS 5.x (port 59125) : `POST /process` en formulaire (`INPUT_TEXT`, `INPUT_TYPE`
+  `TEXT` ou `SSML`, `OUTPUT_TYPE=AUDIO`, `AUDIO=WAVE_FILE`, `LOCALE`, `VOICE`) → `audio/x-wav` aux
+  tailles exactes ; `GET /voices` → une voix par ligne `nom locale genre type` ; `GET /version` →
+  `Mary TTS server 5.2 (impl. unknown)`. Erreurs en petites pages HTML : 400 `The value 'x' of parameter
+'VOICE' is not valid.`, 500 `Processing failed.` suivi d'une pile Java (seule la première ligne est
+  gardée). Texte vide ou locale sans voix (es) : 500 `no processing path`.
+- Tests réels du 03/12/2026 contre `synesthesiam/marytts:5.2` (19 voix : fr 4, en_US/en_GB 7, de 3, it,
+  ru, sv, te, tr ; **aucune voix espagnole**, d'où l'échec clair `no_voice` sans voix choisie pour `es`).
+  WAV 16 bits mono, **16 kHz** (voix fr/de) ou **48 kHz** (voix en) : 5 Mo ≈ 52 s à 48 kHz, d'où le
+  rééchantillonnage 24/16/12/8 kHz. Mesuré : 0,1 à 0,3 s par phrase, 6,7 s (fr) et 14,9 s (en, 48 kHz)
+  pour 2 000 caractères. Serveur Java ≈ 500 Mo de mémoire.
+- **L'effet `Rate` ne change rien sur les voix HMM** (durée identique, mesuré) : la vitesse passe par SSML
+  `<prosody rate="+20%">`, texte échappé. `rate="150%"` est ignoré, seules les valeurs signées marchent.
+  Les autres effets (`Robot`, `Whisper`, `Stadium`, `Chorus`, `JetPilot`) modifient bien le son ; un
+  paramètre d'effet invalide ne fait pas d'erreur.
+- Une locale qui ne correspond pas à la voix (`LOCALE=de`, `VOICE=cmu-slt-hsmm`) passe : on envoie la locale
+  lue sur `/voices`.
+- Le serveur arrêté dans le même réseau Docker disparaît du DNS : `EAI_AGAIN`, classé `unreachable`.

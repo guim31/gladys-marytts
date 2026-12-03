@@ -1,61 +1,97 @@
-# Demo Devices Template
+# MaryTTS
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Gives Gladys a free, local voice with **MaryTTS**, the open-source
+text-to-speech server of the DFKI (German Research Center for Artificial
+Intelligence) and of Saarland University. It runs on a machine of your network,
+without Internet and without graphics card: the texts stay at home. The scene
+announcements are spoken by it on your speakers.
 
 ## What you get
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+- A **voice for Gladys** (Gladys 5.3.0 or later): once selected, the **Talk on a
+  speaker** scene action speaks with MaryTTS on your speakers (Sonos, Google
+  Cast, AirPlay…).
+- **French, English and German** voices (MaryTTS has no Spanish voice: see
+  Limits). Each user hears their language, with the voice set for it.
+- **One voice per language**, chosen among those installed on your server (the
+  first one of the language by default), a **speed** and an optional **audio
+  effect** (robot, whisper, stadium, chorus, jet pilot).
+- **Test the voice**, **Show the voices** and **Check the server** buttons in
+  the configuration.
+- Two scene triggers: **MaryTTS server unavailable** and **MaryTTS server
+  back**, for example to be warned when announcements can no longer be spoken.
+
+## Before you start
+
+- Run a MaryTTS 5.x server on a machine of your network. The simplest is the
+  Docker image of the community, which already holds French, English and
+  German voices (about 400 MB, 500 MB of memory):
+  `docker run -d --restart unless-stopped -p 59125:59125 synesthesiam/marytts:5.2`.
+- Or install MaryTTS by hand from
+  [github.com/marytts/marytts](https://github.com/marytts/marytts) (Java), then
+  add voices with its installer.
+- The server listens on port **59125**. Its web page at `http://<host>:59125`
+  lets you try the voices.
+- Not affiliated with the DFKI nor with the MaryTTS project.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+1. Install the integration, then open its **Configuration** tab.
+2. **Server address**: the address of your MaryTTS server, for example
+   `http://<host>:59125`. A bare `host:port` is completed with `http://`.
+3. **Voice for French / English / German / Spanish** (optional): the name of a
+   voice installed on the server, for example `upmc-pierre-hsmm`,
+   `cmu-slt-hsmm` or `dfki-pavoque-neutral-hsmm`. Empty: the first voice of the
+   server in that language.
+4. **Speed** (much slower to much faster) and **Audio effect** (none by
+   default).
+5. Save, then press **Show the voices** to see the voices of the server,
+   **Check the server** to see its version, and **Test the voice** to check
+   that a clip comes back (seconds of sound and time taken; the button does not
+   play it).
+6. Open **Integrations → Artificial Intelligence** and choose MaryTTS in the
+   **Voice** card.
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+## Using it in scenes
 
-## Actions
+Add a **Talk on a speaker** action to a scene, pick a speaker and type the
+text. Gladys asks this integration for the clip, then serves it to the speaker
+on your local network.
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+The triggers **MaryTTS server unavailable** (the server stopped answering) and
+**MaryTTS server back** start a scene, for example to send you a message. The
+server is checked every 5 minutes.
 
-## Scenes
+The voice assistant of Gladys stays text-only with a voice integration: its
+page runs over HTTPS, and the clip is served over the local network in HTTP,
+which the browser blocks. This is a limit of Gladys, the same for every voice
+integration.
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+## Limits
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
-
-## Dashboard
-
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+- **No Spanish voice** in MaryTTS: an announcement in Spanish fails, unless you
+  set any voice in **Voice for Spanish** (it then reads Spanish with its own
+  accent).
+- The voices of MaryTTS are clear but synthetic, older than neural voices.
+- **Gladys waits 30 seconds** for the clip. MaryTTS is fast: measured, 0.3 s
+  for a sentence, 7 to 15 s for the 2,000 characters Gladys allows.
+- The clips are WAV (16 or 48 kHz depending on the voice). Gladys refuses clips
+  over 5 MB: a longer clip is resampled to a lower rate.
+- A clip already made (same text, voice, speed and effect) is kept in memory
+  (the 16 latest), and one announcement on several speakers asks the server
+  once.
+- The speed applies through SSML; the effect is applied by MaryTTS to the whole
+  clip.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **Supervision** shows whether the server answers, its version and its number
+  of voices.
+- A failed announcement is written in the **logs** of the integration, with
+  the reason the server gave (voice not installed, no answer in time…). The text
+  spoken is never written.
+- "Cannot be reached": check the address and the port (59125 by default), and
+  that the port of the container is published.
+- "Not installed": the voice name has a typo, or the voice was removed from the
+  server. **Show the voices** gives the exact names.
+- More details in debug: set the log level of the integration to debug.

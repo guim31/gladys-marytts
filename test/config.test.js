@@ -1,33 +1,68 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeConfig, DEFAULT_CONFIG } from '../src/config.js';
+import {
+  DEFAULT_CONFIG,
+  localeLanguage,
+  normalizeBaseUrl,
+  normalizeConfig,
+  pickVoice,
+  requestLanguage,
+} from '../src/config.js';
+import { parseVoices } from '../src/client.js';
+import { ANSWERS } from './helpers/fakeServer.js';
 
-test('normalizeConfig returns the defaults when called with no argument', () => {
-  assert.deepEqual(normalizeConfig(), DEFAULT_CONFIG);
+const VOICES = parseVoices(ANSWERS.voices);
+
+test('the server address gets a scheme when missing, and loses its trailing slash and endpoint', () => {
+  assert.equal(normalizeBaseUrl('192.0.2.10:59125'), 'http://192.0.2.10:59125');
+  assert.equal(normalizeBaseUrl(' http://192.0.2.10:59125/ '), 'http://192.0.2.10:59125');
+  assert.equal(normalizeBaseUrl('http://192.0.2.10:59125/process'), 'http://192.0.2.10:59125');
+  assert.equal(normalizeBaseUrl('https://tts.example/mary/'), 'https://tts.example/mary');
 });
 
-test('normalizeConfig keeps user values over the defaults', () => {
-  const config = normalizeConfig({ latitude: 45.5, longitude: -73.6, unit: 'fahrenheit' });
-  assert.equal(config.latitude, 45.5);
-  assert.equal(config.longitude, -73.6);
-  assert.equal(config.unit, 'fahrenheit');
+test('an empty, invalid or credential-bearing address is no address', () => {
+  assert.equal(normalizeBaseUrl(''), null);
+  assert.equal(normalizeBaseUrl(undefined), null);
+  assert.equal(normalizeBaseUrl('ftp://192.0.2.10'), null);
+  assert.equal(normalizeBaseUrl('http://user:pass@192.0.2.10:59125'), null);
+  assert.equal(normalizeBaseUrl('http://[::1'), null);
 });
 
-test('normalizeConfig coerces numeric strings coming from a form', () => {
-  const config = normalizeConfig({ latitude: '48.8', longitude: '2.3', poll_frequency: '600' });
-  assert.equal(config.latitude, 48.8);
-  assert.equal(config.longitude, 2.3);
-  assert.equal(config.poll_frequency, 600);
-  assert.equal(typeof config.poll_frequency, 'number');
+test('defaults: no server, automatic voices, normal speed, no effect', () => {
+  const settings = normalizeConfig(DEFAULT_CONFIG);
+  assert.deepEqual(settings, {
+    baseUrl: null,
+    invalid: false,
+    voices: { fr: '', en: '', de: '', es: '' },
+    speed: 'normal',
+    effect: 'none',
+  });
+  assert.equal(normalizeConfig(null).baseUrl, null);
+  assert.equal(normalizeConfig({ base_url: 'ftp://x' }).invalid, true);
+  const odd = normalizeConfig({ speed: 'warp', effect: 'toString' });
+  assert.deepEqual([odd.speed, odd.effect], ['normal', 'none']);
 });
 
-test('normalizeConfig falls back to the default for a missing numeric field', () => {
-  const config = normalizeConfig({ unit: 'celsius' });
-  assert.equal(config.poll_frequency, DEFAULT_CONFIG.poll_frequency);
+test('the language of a request is one of the four of Gladys, French otherwise', () => {
+  assert.equal(requestLanguage('en'), 'en');
+  assert.equal(requestLanguage('de-DE'), 'de');
+  assert.equal(requestLanguage('ES_es'), 'es');
+  assert.equal(requestLanguage('it'), 'fr');
+  assert.equal(requestLanguage(null), 'fr');
+  assert.equal(localeLanguage('en_US'), 'en');
 });
 
-test('GLADYS_PREFER_LOCAL defaults to true and only an explicit false disables it', () => {
-  assert.equal(normalizeConfig().GLADYS_PREFER_LOCAL, true);
-  assert.equal(normalizeConfig({ GLADYS_PREFER_LOCAL: true }).GLADYS_PREFER_LOCAL, true);
-  assert.equal(normalizeConfig({ GLADYS_PREFER_LOCAL: false }).GLADYS_PREFER_LOCAL, false);
+test('the voice of a language: the one set, else the first of the server in it', () => {
+  const settings = normalizeConfig({ voice_en: ' CMU-SLT-HSMM ', voice_de: 'nobody' });
+  assert.deepEqual(pickVoice(settings, 'en', VOICES), {
+    name: 'cmu-slt-hsmm',
+    locale: 'en_US',
+    gender: 'female',
+  });
+  assert.equal(pickVoice(settings, 'fr', VOICES).name, 'upmc-pierre-hsmm');
+  assert.deepEqual(pickVoice(settings, 'de', VOICES), { missing: 'unknown_voice', name: 'nobody' });
+  // MaryTTS has no Spanish voice: none unless one is set.
+  assert.deepEqual(pickVoice(settings, 'es', VOICES), { missing: 'no_voice' });
+  const set = normalizeConfig({ voice_es: 'upmc-jessica-hsmm' });
+  assert.equal(pickVoice(set, 'es', VOICES).locale, 'fr');
 });
