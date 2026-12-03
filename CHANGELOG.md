@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Added
 
 - MaryTTS as the voice of Gladys (5.3.0 or later): the scene announcements are
@@ -24,4 +26,5 @@ the notes of the version's GitHub Release.
   several speakers asks the server once.
 - Documentation in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-marytts/commits/main
+[Unreleased]: https://github.com/guim31/gladys-marytts/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-marytts/releases/tag/v1.0.0
