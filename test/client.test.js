@@ -123,3 +123,12 @@ test('a WAV of 48 kHz keeps its rate', async () => {
   assert.equal(clip.sampleRate, 48000);
   assert.equal(clip.resampled, false);
 });
+
+test('characters XML forbids become spaces, in SSML as in plain text', async () => {
+  const fetch = fakeServer();
+  const client = new MaryTtsClient({ fetch });
+  await client.speak(BASE, { text: 'A\u0000B\u000bC\ud800D 😀', voice: PIERRE, rate: '+20%' });
+  assert.match(fetch.calls[0].form.INPUT_TEXT, />A B C D 😀<\/prosody>/);
+  await client.speak(BASE, { text: 'A\u0001B', voice: PIERRE });
+  assert.equal(fetch.calls[1].form.INPUT_TEXT, 'A B');
+});

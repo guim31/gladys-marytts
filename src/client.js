@@ -81,6 +81,22 @@ export function escapeXml(text) {
   );
 }
 
+/* eslint-disable no-control-regex -- removing control characters is the point */
+const NOT_XML =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+/* eslint-enable no-control-regex */
+
+/**
+ * The text without what XML 1.0 forbids (control characters, lone surrogates,
+ * U+FFFE/U+FFFF): MaryTTS parses it as XML, and would fail with a 500 that
+ * looks like a server failure.
+ * @param {string} text - The raw text.
+ * @returns {string} The text, those characters turned into spaces.
+ */
+export function cleanText(text) {
+  return text.replace(NOT_XML, ' ');
+}
+
 export class MaryTtsClient {
   /**
    * @param {object} [deps]
@@ -150,14 +166,18 @@ export class MaryTtsClient {
   /**
    * Speak a text.
    * @param {string|null} baseUrl - The server.
-   * @param {{text: string, voice: {name: string, locale: string}, rate?: string|null, effect?: {name: string, parameters: string}|null}} speech
+   * @param {{text: string, voice: {name: string, locale: string}, rate?: string|null, effect?: {name: string, parameters: string}|null, timeoutMs?: number}} speech
    *   What to say, with which voice, at which rate (`+20%`), with which effect.
    * @returns {Promise<{audio: Buffer, type: 'audio/wav', seconds: number, sampleRate: number, resampled: boolean}>} The clip.
    * @throws {SpeechError} On any failure.
    * @example
    * await client.speak('http://192.0.2.10:59125', { text: 'Bonjour.', voice: { name: 'upmc-pierre-hsmm', locale: 'fr' } });
    */
-  async speak(baseUrl, { text, voice, rate = null, effect = null }) {
+  async speak(
+    baseUrl,
+    { text: raw, voice, rate = null, effect = null, timeoutMs = this.speechTimeoutMs },
+  ) {
+    const text = cleanText(raw);
     // A rate needs SSML: the effect `Rate` of MaryTTS leaves the HMM voices
     // unchanged (measured on 5.2), `<prosody rate>` works.
     const ssml = rate
@@ -177,7 +197,7 @@ export class MaryTtsClient {
     }
     const { response, body } = await this.request(baseUrl, '/process', {
       form,
-      timeoutMs: this.speechTimeoutMs,
+      timeoutMs: Math.min(timeoutMs, this.speechTimeoutMs),
     });
     let clip;
     try {
@@ -217,8 +237,8 @@ export class MaryTtsClient {
    * @returns {Promise<Array<{name: string, locale: string, gender: string}>>} The voices.
    * @throws {SpeechError} When it does not answer, or not as MaryTTS.
    */
-  async voices(baseUrl) {
-    const { body } = await this.request(baseUrl, '/voices', { timeoutMs: this.checkTimeoutMs });
+  async voices(baseUrl, { timeoutMs = this.checkTimeoutMs } = {}) {
+    const { body } = await this.request(baseUrl, '/voices', { timeoutMs });
     const voices = parseVoices(body.toString('utf8'));
     if (voices.length === 0) {
       throw new SpeechError('invalid_response', '/voices: no voice installed, or not MaryTTS');

@@ -35,6 +35,11 @@ export const CACHE_BYTES = 20 * 1000 * 1000;
 // Period of the check of the server, for the status and the scene triggers.
 export const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
+// Time a synthesis may take in all, voice list included (Gladys waits 30 s),
+// and the bound of a voice list read on that path.
+export const SPEECH_BUDGET_MS = 26_000;
+export const VOICES_ON_SPEECH_TIMEOUT_MS = 5_000;
+
 // The failure a synthesis reports as the server being down. The others concern
 // one request: the periodic check tells about the server.
 const SPEECH_OFFLINE_ERRORS = ['unreachable'];
@@ -141,6 +146,33 @@ const decimal = (value, lang) => {
   return lang === 'en' ? text : text.replace('.', ',');
 };
 const NONE = { en: 'none', fr: 'aucune', de: 'keine', es: 'ninguna' };
+// The labels of the `voice_<language>` fields of the manifest, per interface language.
+const FIELD_LABELS = {
+  en: {
+    fr: 'Voice for French',
+    en: 'Voice for English',
+    de: 'Voice for German',
+    es: 'Voice for Spanish',
+  },
+  fr: {
+    fr: 'Voix pour le français',
+    en: "Voix pour l'anglais",
+    de: "Voix pour l'allemand",
+    es: "Voix pour l'espagnol",
+  },
+  de: {
+    fr: 'Stimme für Französisch',
+    en: 'Stimme für Englisch',
+    de: 'Stimme für Deutsch',
+    es: 'Stimme für Spanisch',
+  },
+  es: {
+    fr: 'Voz para el francés',
+    en: 'Voz para el inglés',
+    de: 'Voz para el alemán',
+    es: 'Voz para el español',
+  },
+};
 
 /**
  * Status shown in Supervision once the server answered.
@@ -191,11 +223,12 @@ export function voicesMessage(voices, language) {
     return localized((lang) => {
       const languageName = LANGUAGE_NAMES[lang][language];
       const list = own || NONE[lang];
+      const field = FIELD_LABELS[lang][language];
       return {
-        en: `Voices in ${languageName}: ${list}. Copy a name into “Voice for ${languageName}”.`,
-        fr: `Voix en ${languageName} : ${list}. Copiez un nom dans « Voix pour le ${languageName} ».`,
-        de: `Stimmen auf ${languageName}: ${list}. Kopiere einen Namen in „Stimme für ${languageName}“.`,
-        es: `Voces en ${languageName}: ${list}. Copie un nombre en «Voz para el ${languageName}».`,
+        en: `Voices in ${languageName}: ${list}. Copy a name into “${field}”.`,
+        fr: `Voix en ${languageName} : ${list}. Copiez un nom dans « ${field} ».`,
+        de: `Stimmen auf ${languageName}: ${list}. Kopiere einen Namen in „${field}“.`,
+        es: `Voces en ${languageName}: ${list}. Copie un nombre en «${field}».`,
       }[lang];
     });
   }
@@ -321,6 +354,8 @@ export class MaryTts {
     // Whether the server answered at the last contact: true, false, or
     // undefined before the first one (or without an address).
     this.online = undefined;
+    // Checks in a row that ran out of time.
+    this.slowChecks = 0;
   }
 
   /**
@@ -329,6 +364,8 @@ export class MaryTts {
    * @returns {Promise<void>} Never rejects.
    */
   async applyConfig(rawConfig) {
+    // Gladys may have lost the status (core restarted): publish it again.
+    this.status = null;
     this.useConfig(rawConfig);
     this.startTimer();
     await this.check();
@@ -392,9 +429,16 @@ export class MaryTts {
       voices = await this.client.voices(settings.baseUrl);
     } catch (err) {
       if (generation === this.generation) {
+        const slow = err?.kind === 'timeout';
+        this.slowChecks = slow ? this.slowChecks + 1 : 0;
+        // A server busy with a long synthesis may miss one check: only a
+        // second slow check in a row is an outage (and fires the trigger).
+        if (slow && this.slowChecks < 2 && this.online === true) {
+          this.logger.debug('The MaryTTS server was slow to answer the check');
+          return null;
+        }
         // A check that runs out of time is no long text: its own message.
-        const reason =
-          err?.kind === 'timeout' ? Object.assign(err, { kind: 'health_timeout' }) : err;
+        const reason = slow ? Object.assign(err, { kind: 'health_timeout' }) : err;
         await this.markOffline(reason);
       }
       return null;
@@ -402,6 +446,7 @@ export class MaryTts {
     if (generation !== this.generation) {
       return null;
     }
+    this.slowChecks = 0;
     this.voices = voices;
     this.logger.debug(`Server checked: MaryTTS ${version}, ${voices.length} voices`);
     await this.markOnline(readyMessage(version, voices.length));
@@ -432,17 +477,18 @@ export class MaryTts {
 
   /**
    * The voices of the server: the list of the last check, else read now.
+   * @param {{timeoutMs?: number}} [options] - Bound of the request, when one is needed.
    * @returns {Promise<Array<{name: string, locale: string, gender: string}>>} The voices.
    * @throws {ActionFailure} When the server cannot tell.
    */
-  async availableVoices() {
+  async availableVoices({ timeoutMs } = {}) {
     if (this.voices) {
       return this.voices;
     }
     const { settings, generation } = this;
     this.assertConfigured();
     try {
-      const voices = await this.client.voices(settings.baseUrl);
+      const voices = await this.client.voices(settings.baseUrl, { timeoutMs });
       if (generation === this.generation) {
         this.voices = voices;
       }
@@ -573,7 +619,11 @@ export class MaryTts {
       throw failure(new LocalError('empty', 'nothing to say in the text'));
     }
     this.assertConfigured();
-    const voice = pickVoice(settings, language, await this.availableVoices());
+    // Gladys waits 30 s in all: a voice list read on this path shortens the
+    // time left for the synthesis.
+    const start = this.now();
+    const available = await this.availableVoices({ timeoutMs: VOICES_ON_SPEECH_TIMEOUT_MS });
+    const voice = pickVoice(settings, language, available);
     if (voice.missing === 'unknown_voice') {
       throw failure(new LocalError('unknown_voice', `voice "${voice.name}" not installed`));
     }
@@ -594,6 +644,7 @@ export class MaryTts {
           voice,
           rate: SPEEDS[settings.speed],
           effect: EFFECTS[settings.effect],
+          timeoutMs: Math.max(1000, SPEECH_BUDGET_MS - (this.now() - start)),
         })
         .then((clip) => ({ ...clip, voice: voice.name }));
       this.inFlight.set(key, pending);

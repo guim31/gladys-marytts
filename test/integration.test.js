@@ -423,3 +423,66 @@ test('the clips kept in memory stay under 20 MB', async () => {
   assert.ok(bytes <= 20_000_000, `${bytes} bytes`);
   assert.equal(tts.cache.size, 4);
 });
+
+test('"Show the voices" names the field of the language, with the right article', async () => {
+  const { gladys } = await setup();
+  const en = await gladys.fake.action('list_voices', { language: 'en' });
+  assert.match(en.data.message.fr, /« Voix pour l'anglais »\.$/);
+  assert.match(en.data.message.de, /„Stimme für Englisch“\.$/);
+  assert.match(en.data.message.es, /«Voz para el inglés»\.$/);
+  const fr = await gladys.fake.action('list_voices', { language: 'fr' });
+  assert.match(fr.data.message.fr, /« Voix pour le français »\.$/);
+});
+
+test('a voice list read before a synthesis leaves the synthesis the rest of 26 s', async () => {
+  let clock = 0;
+  const { gladys, fetch, tts } = await setup({ now: () => clock });
+  tts.voices = null;
+  fetch.calls.length = 0;
+  const seen = [];
+  const original = tts.client.request.bind(tts.client);
+  tts.client.request = (baseUrl, path, options) => {
+    seen.push([path, options.timeoutMs]);
+    if (path === '/voices') {
+      clock += 4000;
+    }
+    return original(baseUrl, path, options);
+  };
+  assert.equal((await gladys.fake.ttsSynthesize('Bonjour.', 'fr')).success, true);
+  assert.deepEqual(seen, [
+    ['/voices', 5000],
+    ['/process', 22000],
+  ]);
+});
+
+test('one slow check is no outage, two in a row are', async () => {
+  let slow = false;
+  const { gladys, tts } = await setup({
+    routes: {
+      '/version': () => {
+        if (slow) {
+          throw new DOMException('The operation timed out.', 'TimeoutError');
+        }
+        return text(ANSWERS.version);
+      },
+    },
+  });
+  slow = true;
+  await tts.check();
+  assert.equal(gladys.fake.connectionStatus.connected, true);
+  assert.deepEqual(gladys.fake.sceneEvents, []);
+  await tts.check();
+  assert.deepEqual(gladys.fake.connectionStatus, {
+    connected: false,
+    message: MESSAGES.health_timeout,
+  });
+  assert.deepEqual(triggers(gladys), ['server_offline']);
+});
+
+test('the status is published again at each (re)connection', async () => {
+  const { gladys, tts } = await setup();
+  const published = [];
+  gladys.setConnectionStatus = async (connected) => published.push(connected);
+  await tts.applyConfig(gladys.config);
+  assert.deepEqual(published, [true]);
+});

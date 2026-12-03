@@ -9,9 +9,9 @@ speakers.
 
 ## Features
 
-- French, English and German voices (and any other language installed on the
-  server); a voice per language of Gladys, chosen among those of the server
-  (`/voices`), or the first one of the language by default.
+- French, English and German voices; a voice per language of Gladys, chosen
+  among those of the server (`/voices`), or the first one of the language by
+  default.
 - A speed (through SSML `prosody rate`) and an optional audio effect of MaryTTS
   (robot, whisper, stadium, chorus, jet pilot).
 - **Test the voice**, **Show the voices** and **Check the server** buttons.
